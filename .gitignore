@@ -4,3 +4,4 @@ node_modules/
 calibration/capture/plans.lua
 .tmp/
 dist/
+coverage/

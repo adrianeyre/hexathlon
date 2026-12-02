@@ -206,9 +206,9 @@ describe('service worker', () => {
   });
 
   it('gets a new VERSION on every deploy', () => {
-    const ci = read('.github/workflows/ci.yml');
-    assert.match(ci, /SW_VERSION: \$\{\{ github\.sha \}\}/);
-    assert.match(ci, /path: dist/, 'the built site is what gets deployed');
+    const pages = read('.github/workflows/pages.yml');
+    assert.match(pages, /SW_VERSION="\$\(git rev-parse HEAD\)" pnpm build/, 'the commit built is the version');
+    assert.match(pages, /path: dist/, 'the built site is what gets deployed');
   });
 });
 
@@ -228,10 +228,13 @@ describe('build and release', () => {
     assert.ok(!existsSync(join(outDir, 'src/main.ts')));
   });
 
-  it('semantic-release runs on pushes to main and only sets the version (no npm publish)', () => {
-    const ci = read('.github/workflows/ci.yml');
-    assert.match(ci, /run: pnpm release/);
-    assert.match(ci, /github\.ref == 'refs\/heads\/main'/);
+  it('semantic-release runs after CI passes on pushes to main and only sets the version (no npm publish)', () => {
+    const release = read('.github/workflows/release.yml');
+    assert.match(release, /run: pnpm release/);
+    assert.match(release, /workflows: \[CI\]/);
+    assert.match(release, /branches: \[main\]/);
+    assert.match(release, /github\.event\.workflow_run\.conclusion == 'success'/);
+    assert.match(release, /github\.event\.workflow_run\.event == 'push'/);
     const config = readJson('.releaserc.json');
     assert.deepEqual(config.branches, ['main']);
     const npm = config.plugins.find((p: unknown) => Array.isArray(p) && p[0] === '@semantic-release/npm');

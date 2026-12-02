@@ -1,5 +1,15 @@
 # Hexathlon
 
+[![CI](https://github.com/adrianeyre/hexathlon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrianeyre/hexathlon/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/adrianeyre/hexathlon/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/hexathlon)
+[![Release](https://github.com/adrianeyre/hexathlon/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/adrianeyre/hexathlon/actions/workflows/release.yml)
+[![Pages](https://github.com/adrianeyre/hexathlon/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/adrianeyre/hexathlon/actions/workflows/pages.yml)
+[![Latest release](https://img.shields.io/github/v/release/adrianeyre/hexathlon?sort=semver)](https://github.com/adrianeyre/hexathlon/releases/latest)
+[![Node](https://img.shields.io/badge/node-%5E26.14-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-12.25-F69220?logo=pnpm&logoColor=white)](package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
+
 Hexathlon is an arcade-style athletics game for the browser. Mash two keys in
 turn to build speed, then time your jumps and throws, across six Events played
 in a fixed order: 100m Dash, Long Jump, Javelin Throw, 110m Hurdles, Hammer

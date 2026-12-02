@@ -1,0 +1,66 @@
+# A release after every successful CI run on a push to main: semantic-release
+# reads the Conventional Commits since the last tag, picks the next version,
+# sets it in package.json (which the Settings screen shows), commits that back
+# to main with `[skip ci]`, tags it and publishes GitHub release notes.
+# Commits that aren't feat/fix/breaking make no release. Nothing is published
+# to npm; the package is private.
+#
+# When it finishes, the Pages workflow (pages.yml) builds and deploys the site.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled half-way through a tag and commit.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    # Only a passing CI run on a push to main in this repository, never one
+    # for a pull request (a fork's branch can also be called main).
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # The whole history and its tags, which semantic-release reads to find
+      # the last release. The token is not kept in git's config.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Release
+        run: pnpm release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

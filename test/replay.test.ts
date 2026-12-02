@@ -166,7 +166,9 @@ describe('strict parity mode (--strict)', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts['compare:strict'], 'node calibration/compare.ts --strict');
-    assert.doesNotMatch(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'), /--strict|compare:strict/);
+    for (const workflow of readdirSync(join(root, '.github/workflows'))) {
+      assert.doesNotMatch(readFileSync(join(root, '.github/workflows', workflow), 'utf8'), /--strict|compare:strict/, workflow);
+    }
   });
 });
 
