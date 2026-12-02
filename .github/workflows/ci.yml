@@ -1,8 +1,21 @@
+# Typecheck, test, build and size budget on every pull request and every push
+# to main. Node comes from .nvmrc and pnpm from `packageManager` in
+# package.json, never from versions written here.
+#
+# Every check is its own job, and the tests are split into shards (Node's
+# `--test-shard`), so they all run side by side. A shard's number reaches its
+# command through the environment, never through `${{ … }}` in `run:`.
+# `CI passed` needs them all, so it is the one check to require.
+#
+# A successful run on main starts the Release workflow (release.yml), which
+# then starts the Pages workflow (pages.yml).
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,134 +25,126 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Typecheck, test and build
+  typecheck:
+    name: Typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm typecheck
-
-      - run: pnpm test
-
-      # The minified site in dist/, exactly what is deployed.
-      - run: pnpm build
-
-      # Total transfer under 2 MB and an estimated load under 2 s (PRD 2, 9).
-      - run: pnpm size
-
-  release:
-    name: Release
-    needs: check
-    # Every push to main: semantic-release reads the Conventional Commits since
-    # the last tag, picks the next version, sets it in package.json (which the
-    # Settings screen shows), commits that back to main, tags it and publishes
-    # GitHub release notes. Commits that aren't feat/fix/breaking make no release.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      # Reads `packageManager` from package.json and caches the pnpm store,
+      # keyed on pnpm-lock.yaml.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
-      - uses: actions/setup-node@v7
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Typecheck
+        run: pnpm typecheck
 
-  build-pages:
-    name: Build the GitHub Pages site
-    needs: release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Node's test runner, a shard of the test files each, with coverage. Each
+  # shard sends its coverage to Codecov, which merges them; the upload needs
+  # the CODECOV_TOKEN secret, and a failed upload never fails the run.
+  test:
+    name: Test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
-      # main, not the pushed commit, so the version semantic-release just set is built in.
-      - uses: actions/checkout@v7
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
-      - uses: actions/setup-node@v7
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
-      - uses: actions/configure-pages@v6
+      - name: Test
+        run: pnpm test:coverage --test-shard="$SHARD/3"
+        env:
+          SHARD: ${{ matrix.shard }}
 
-      # A new service worker VERSION per deploy gives players a fresh offline cache.
-      - name: Build the minified site
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+          disable_search: true
+          flags: unit
+          name: test-${{ matrix.shard }}
+          fail_ci_if_error: false
+
+  # The minified site in dist/, exactly what is deployed, then its budget:
+  # total transfer under 2 MB and an estimated load under 2 s (PRD 2, 9).
+  build:
+    name: Build and size budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
         run: pnpm build
-        env:
-          SW_VERSION: ${{ github.sha }}
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
+      - name: Size budget
+        run: pnpm size
 
-  deploy:
-    name: Deploy to GitHub Pages
-    # The upload and the deploy live in separate jobs, as GitHub's Pages starter
-    # workflow does. A freshly uploaded artifact can take seconds to appear in the
-    # run's artifact listing, so deploy-pages run straight after the upload fails
-    # with 'No artifacts named "github-pages"' (actions/deploy-pages#451). Separate
-    # jobs also mean a failed deploy can be re-run alone, without uploading a second
-    # "github-pages" artifact (which fails with 'Multiple artifacts').
-    needs: build-pages
-    # Needs the repo's Pages source set to "GitHub Actions" (Settings > Pages), and
-    # the repo public or on a paid plan.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # One check for the whole run, to require in a ruleset: it fails when any
+  # job above failed or was cancelled. It runs no code of its own.
+  ci-passed:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [typecheck, test, build]
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url || steps.deployment-final.outputs.page_url }}
+    timeout-minutes: 5
     steps:
-      # deploy-pages fails before creating a deployment when the artifact isn't
-      # listed yet, so it is safe to try again after waiting for the listing.
-      - id: deployment
-        uses: actions/deploy-pages@v5
-        continue-on-error: true
-
-      - if: steps.deployment.outcome == 'failure'
-        run: sleep 15
-
-      - id: deployment-retry
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
-        continue-on-error: true
-
-      - if: steps.deployment-retry.outcome == 'failure'
-        run: sleep 60
-
-      - id: deployment-final
-        if: steps.deployment-retry.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+      - name: Check every job passed
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "A job did not pass: $NEEDS"
+            exit 1
+          fi
+        env:
+          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+          NEEDS: ${{ toJSON(needs) }}

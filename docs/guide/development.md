@@ -8,10 +8,10 @@ How to run, test and check Hexathlon locally. The code layout is in
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) 26 LTS. The exact version is in `.nvmrc`
-  (26.13.1); run `nvm use` if you use nvm. `package.json` requires
-  `^26.13.0`.
+  (26.14.0); run `nvm use` if you use nvm. `package.json` requires
+  `^26.14.0`.
 - [pnpm](https://pnpm.io/) 12. Run `corepack enable` and the version pinned in
-  `package.json` (`pnpm@12.23.0`) is used.
+  `package.json` (`pnpm@12.25.1`) is used.
 
 The game itself needs no tooling: it is plain files served as they are.
 `package.json` exists only for development. Its dev dependencies are
@@ -35,6 +35,7 @@ Then open <http://localhost:8080>.
 | `pnpm typecheck` | `tsc --noEmit -p .` | Type-checks all the TypeScript |
 | `pnpm release` | `semantic-release` | Run by CI on pushes to `main` only: versions and tags a release (see [Releases](deployment.md#releases)) |
 | `pnpm test` | `node --test` | Runs every `test/*.test.ts` suite, including the replay harness |
+| `pnpm test:coverage` | `node --test --experimental-test-coverage …` | The same tests, also writing `coverage/lcov.info` (what CI sends to Codecov) |
 | `pnpm compare` | `node calibration/compare.ts` | Prints the replay harness diff report on its own, and fails if any trace is out of tolerance |
 | `pnpm icons` | `node tools/make-icons.ts` | Regenerates the app icons in `icons/` from their code-defined art |
 | `pnpm sprites` | `node tools/sprite-sheet.ts` | Redraws the style guide's review images in `docs/style-guide/` |
@@ -153,15 +154,29 @@ its precache list, which is exactly what a first visit downloads:
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main`. Each check is its own job, so they all run side by side and a run
+takes about a minute:
 
-1. Check out, set up pnpm and Node (from `.nvmrc`), and run
-   `pnpm install --frozen-lockfile`.
-2. `pnpm typecheck`
-3. `pnpm test`
-4. `pnpm size`
+| Job | Runs |
+|---|---|
+| Typecheck | `pnpm typecheck` |
+| Test (1/3, 2/3, 3/3) | `pnpm test:coverage --test-shard=<n>/3`, a third of the test files each, with coverage sent to [Codecov](https://codecov.io/gh/adrianeyre/hexathlon) |
+| Build and size budget | `pnpm build`, then `pnpm size` |
+| CI passed | nothing of its own: it fails if any job above did, so it is the one check to require |
 
-A newer run on the same branch cancels the older one. The deploy job is
+Every job checks out, sets up pnpm (from `packageManager` in
+`package.json`, with its store cached) and Node (from `.nvmrc`), and runs
+`pnpm install --frozen-lockfile`. Actions are pinned to a commit SHA, with
+the release in a comment.
+
+`pnpm test:coverage` writes `coverage/lcov.info` as well as the usual
+report; run it locally to see coverage. Codecov merges the shards' reports.
+The upload needs the `CODECOV_TOKEN` repository secret; a failed upload never
+fails the run.
+
+A newer run on the same branch cancels the older one. A passing run on
+`main` starts the Release workflow, which starts the Pages workflow; both are
 described in [Deployment](deployment.md).
 
 ## Conventions

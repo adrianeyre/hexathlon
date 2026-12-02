@@ -7,9 +7,9 @@ folder `pnpm start` serves locally. There is no backend.
 
 ## Releases
 
-Every push to `main` runs the `release` job in `.github/workflows/ci.yml`
-after the `check` job (type check, tests, build and size budget) has passed.
-It runs [semantic-release](https://semantic-release.gitbook.io/)
+Every push to `main` runs `.github/workflows/release.yml` once the CI
+workflow (type check, tests, build and size budget) has passed on it. Its
+`release` job (one at a time, never cancelled) runs [semantic-release](https://semantic-release.gitbook.io/)
 (`.releaserc.json`), which:
 
 1. reads the commits since the last `v*` tag as
@@ -31,14 +31,17 @@ commit (or give the job a token that may).
 
 ## GitHub Pages
 
-Two jobs publish `dist/` to GitHub Pages. They run only on a push to `main`,
-after the `release` job.
+`.github/workflows/pages.yml` publishes `dist/` to GitHub Pages. It runs
+after every Release run (whether or not it made a release), or by hand from
+the Actions tab, one deployment at a time. So a push to `main` goes CI →
+Release → Pages, a couple of minutes in all.
 
-`build-pages` checks out `main`, so the version just released is the one
+Its `build` job checks out `main`, so the version just released is the one
 built in, and then:
 
 1. Installs and runs `actions/configure-pages`.
-2. Runs `pnpm build` with `SW_VERSION` set to the commit SHA (below).
+2. Runs `pnpm build` with `SW_VERSION` set to the SHA of the commit built
+   (below).
 3. Uploads `dist/` with `actions/upload-pages-artifact`.
 
 `deploy` then runs `actions/deploy-pages`. They are separate jobs because a
@@ -48,7 +51,7 @@ with `No artifacts named "github-pages"`
 ([actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)).
 `deploy` also retries after 15 s and then 60 s if the artifact still isn't
 listed. If it fails anyway, re-run only the `deploy` job: re-running
-`build-pages` uploads a second `github-pages` artifact, and `deploy-pages`
+`build` uploads a second `github-pages` artifact, and `deploy-pages`
 then fails with `Multiple artifacts`, so that run needs a new push instead.
 
 The Pages source must be set to "GitHub Actions" in the repository settings.
@@ -56,7 +59,7 @@ The Pages source must be set to "GitHub Actions" in the repository settings.
 ## Service worker version
 
 `build.ts` builds the service worker with its `VERSION` taken from the
-`SW_VERSION` environment variable, which the `build-pages` job sets to the commit
+`SW_VERSION` environment variable, which the Pages `build` job sets to the commit
 SHA. So each release gets a fresh offline cache named `hexathlon-<sha>`, and
 the old one is deleted when the new worker activates. Locally `SW_VERSION`
 is unset, the version is `dev`, and the worker fetches from the network

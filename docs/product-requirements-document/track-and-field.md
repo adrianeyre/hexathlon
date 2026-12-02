@@ -223,8 +223,8 @@ This section defines how parity is achieved and verified (ADR-0002). Parameter v
 
 ### 10.1 Stack
 
-- **Runtime for tooling:** Node.js 26 LTS (26.13.1 at the time of writing), pinned in `.nvmrc` and `engines`.
-- **Package manager:** pnpm 12 (12.23.0), pinned via the `packageManager` field. `package.json` is for development tooling only. The deployed site has no build step.
+- **Runtime for tooling:** Node.js 26 LTS (26.14.0 at the time of writing), pinned in `.nvmrc` and `engines`.
+- **Package manager:** pnpm 12 (12.25.1), pinned via the `packageManager` field. `package.json` is for development tooling only. The deployed site has no build step.
 - **Rendering:** HTML5 Canvas 2D at a fixed low internal resolution, scaled with `image-rendering: pixelated`.
 - **Language:** vanilla JavaScript ES modules with JSDoc types, type-checked by TypeScript 7 (7.0.2) `tsc --checkJs --noEmit`. There is no bundler.
 - **Local server:** `http-server` 14 (14.1.1), a devDependency, with caching disabled.
@@ -279,7 +279,7 @@ Use the latest stable versions of every dependency and GitHub Action when they a
 │   └── compare.js           # replay harness and diff report
 ├── test/                    # node --test suites
 ├── assets/                  # in-house sprites and font
-├── .github/workflows/ci.yml
+├── .github/workflows/      # ci.yml, release.yml, pages.yml
 ├── GLOSSARY.md
 ├── docs/
 │   ├── architectural-decision-record/

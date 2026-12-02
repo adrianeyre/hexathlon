@@ -5,15 +5,16 @@
   "description": "An arcade-style athletics game: mash keys to build speed and time your actions across six Events.",
   "type": "module",
   "license": "MIT",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
-    "node": "^26.13.0"
+    "node": "^26.14.0"
   },
   "scripts": {
     "build": "node build.ts",
     "start": "node build.ts && http-server dist -p 8080 -c-1",
     "typecheck": "tsc --noEmit -p .",
     "test": "node --test",
+    "test:coverage": "node -e \"fs.mkdirSync('coverage', { recursive: true })\" && node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "release": "semantic-release",
     "compare": "node calibration/compare.ts",
     "compare:strict": "node calibration/compare.ts --strict",
@@ -28,7 +29,7 @@
   },
   "devDependencies": {
     "@semantic-release/git": "11.0.1",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "esbuild": "0.28.2",
     "http-server": "14.1.1",
     "semantic-release": "26.0.1",
